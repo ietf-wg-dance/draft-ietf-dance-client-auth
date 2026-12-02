@@ -154,8 +154,8 @@
         The name that the client conveys to the server (in the TLS DANE
         Client Identity extension, see
         <xref target="clientid_extension" format="default"/>) is the
-        complete owner name of the client's TLSA record, that is, the exact
-        DNS name the server queries. Unlike server-side DANE
+        complete owner name of the client's TLSA record, which the server
+        uses directly as the TLSA query name. Unlike server-side DANE
         <xref target="RFC6698"/>, where the verifier derives the TLSA owner
         name from transport coordinates (the _port._proto prefix), client
         naming conventions are application-specific; this document describes
@@ -428,8 +428,8 @@ opaque ClientName<0..2^8-1>;
         The ClientName field contains the full owner name of the
         client's TLSA record in the common display format described in
         <xref target="RFC9499" section="2" sectionFormat="of"/>, without
-        the trailing dot. This is the exact DNS name the server
-        queries; the server performs no further construction of it (see
+        the trailing dot. The server uses this name directly as the DNS
+        query name, and performs no further construction of it (see
         <xref target="owner_format" format="default"/>). The lower bound
         length value of 0 octets indicates that no client name is present
         (this form is used by the TLS server, in its CertificateRequest
@@ -587,8 +587,14 @@ opaque ClientName<0..2^8-1>;
       </t>
       <t>
         The client identity authenticated by this protocol is the name
-        carried in the ClientName field. The TLS implementation needs to
-        make this name available to the application. Other names in the
+        carried in the ClientName field. As with any DNS name, it MUST be
+        compared case-insensitively <xref target="RFC4343" format="default"/>,
+        whether it is matched against certificate dNSNames, checked against
+        authorization rules, or used by the application to identify the
+        client. The TLS implementation needs to make this name available to
+        the application, and SHOULD convert it to lowercase before doing so,
+        so that applications that compare identities as exact strings are
+        not affected. Other names in the
         client's certificate are not authenticated by this protocol; in
         particular, with the DANE-EE usage, names in the certificate are not
         checked at all (see <xref target="RFC7671" section="5.1" sectionFormat="of"/>).
@@ -929,6 +935,7 @@ opaque ClientName<0..2^8-1>;
         <name>Normative References</name>
         <xi:include href="https://xml2rfc.tools.ietf.org/public/rfc/bibxml/reference.RFC.1035.xml"/>
         <xi:include href="https://xml2rfc.tools.ietf.org/public/rfc/bibxml/reference.RFC.2119.xml"/>
+        <xi:include href="https://xml2rfc.tools.ietf.org/public/rfc/bibxml/reference.RFC.4343.xml"/>
         <xi:include href="https://xml2rfc.tools.ietf.org/public/rfc/bibxml/reference.RFC.5280.xml"/>
         <xi:include href="https://xml2rfc.tools.ietf.org/public/rfc/bibxml/reference.RFC.5890.xml"/>
         <xi:include href="https://xml2rfc.tools.ietf.org/public/rfc/bibxml/reference.RFC.6698.xml"/>
