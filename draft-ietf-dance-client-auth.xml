@@ -651,6 +651,23 @@ opaque ClientName<0..2^8-1>;
         are safe to replay, or should not offer early data at all.
       </t>
       </section>
+
+      <section anchor="post_handshake" numbered="true" toc="default">
+      <name>Post-Handshake Authentication</name>
+      <t>
+        The DANE Client Identity extension can also be used in
+        post-handshake authentication
+        (<xref target="RFC9846" section="4.7.2" sectionFormat="of"/>): the
+        server includes it, with a zero-length ClientName, in its
+        post-handshake CertificateRequest, and the client and server then
+        proceed as in Sections <xref target="client_behavior" format="counter"/>
+        and <xref target="server_behavior" format="counter"/>. Tickets issued
+        after such authentication are associated with the ClientName as
+        described in <xref target="resumption" format="default"/>.
+        Post-handshake authentication is not available in QUIC
+        (<xref target="RFC9001" section="4.4" sectionFormat="of"/>).
+      </t>
+      </section>
     </section>
 
     <section anchor="raw_keys" numbered="true" toc="default">
