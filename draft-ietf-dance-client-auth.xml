@@ -30,7 +30,7 @@
 
 <rfc xmlns:xi="http://www.w3.org/2001/XInclude"
         category="std" consensus="true"
-        docName="draft-ietf-dance-client-auth-17"
+        docName="draft-ietf-dance-client-auth-18"
         ipr="trust200902" obsoletes=""
         submissionType="IETF" xml:lang="en"
         tocInclude="true" tocDepth="4"
@@ -41,7 +41,7 @@
   <front>
 
     <title abbrev="TLSA client authentication">TLS Client Authentication via DANE TLSA records</title>
-    <seriesInfo name="Internet-Draft" value="draft-ietf-dance-client-auth-17"/>
+    <seriesInfo name="Internet-Draft" value="draft-ietf-dance-client-auth-18"/>
     <author fullname="Shumon Huque" initials="S." surname="Huque">
       <organization>Salesforce</organization>
       <address>
@@ -57,7 +57,7 @@
       </address>
     </author>
 
-    <date day="4" month="11" year="2026"/>
+    <date day="2" month="12" year="2026"/>
     <!-- Meta-data Declarations -->
 
     <area>General</area>
@@ -611,6 +611,44 @@ opaque ClientName<0..2^8-1>;
         lookup, treating a timeout as a failure under step 4, and should rely
         on caching of TLSA responses, per their TTLs, to avoid repeated
         queries.
+      </t>
+      </section>
+
+      <section anchor="resumption" numbered="true" toc="default">
+      <name>Session Resumption</name>
+      <t>
+        When a TLS 1.3 session is resumed using a
+        pre-shared key (PSK) established by a NewSessionTicket message
+        (<xref target="RFC9846" section="4.7.1" sectionFormat="of"/>), the
+        server sends no CertificateRequest and the client sends no
+        Certificate message. No DANE Client Identity extension is therefore
+        exchanged. A server that issues session tickets on a connection in
+        which the client was authenticated by this protocol MUST associate
+        the authenticated ClientName with the resumption PSK. A connection
+        resumed with that PSK is then authenticated as that ClientName. How
+        the server stores this association (for example, in the ticket
+        itself or in server-side state) is an implementation detail that
+        does not affect interoperability.
+      </t>
+      <t>
+        The association is valid only for the TTL that remained on the
+        DNSSEC-validated TLSA record set when the server authenticated the
+        client. The server SHOULD set the ticket_lifetime accordingly. It
+        MUST NOT treat a connection resumed after that time as authenticated
+        by this protocol. It can instead decline the PSK and continue with a
+        full handshake, in which the client is authenticated again. Tickets
+        issued on a resumed connection MUST NOT extend this validity period.
+        This ensures that changes to the client's TLSA records, including
+        their removal, take effect within the TTL of the record set, in
+        line with the limits on resumption keying material lifetime
+        recommended in <xref target="RFC9846" section="4.7.1" sectionFormat="of"/>.
+      </t>
+      <t>
+        Early data (0-RTT) sent with such a PSK is attributed to the
+        associated ClientName. It is subject to the replay considerations of
+        <xref target="RFC9846" section="8" sectionFormat="of"/>, so servers
+        should accept early data from such clients only for operations that
+        are safe to replay, or should not offer early data at all.
       </t>
       </section>
     </section>
