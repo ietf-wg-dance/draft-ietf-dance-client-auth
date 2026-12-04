@@ -30,7 +30,7 @@
 
 <rfc xmlns:xi="http://www.w3.org/2001/XInclude"
         category="std" consensus="true"
-        docName="draft-ietf-dance-client-auth-17"
+        docName="draft-ietf-dance-client-auth-18"
         ipr="trust200902" obsoletes=""
         submissionType="IETF" xml:lang="en"
         tocInclude="true" tocDepth="4"
@@ -41,7 +41,7 @@
   <front>
 
     <title abbrev="TLSA client authentication">TLS Client Authentication via DANE TLSA records</title>
-    <seriesInfo name="Internet-Draft" value="draft-ietf-dance-client-auth-17"/>
+    <seriesInfo name="Internet-Draft" value="draft-ietf-dance-client-auth-18"/>
     <author fullname="Shumon Huque" initials="S." surname="Huque">
       <organization>Salesforce</organization>
       <address>
@@ -57,7 +57,7 @@
       </address>
     </author>
 
-    <date day="4" month="11" year="2026"/>
+    <date day="2" month="12" year="2026"/>
     <!-- Meta-data Declarations -->
 
     <area>General</area>
@@ -154,8 +154,8 @@
         The name that the client conveys to the server (in the TLS DANE
         Client Identity extension, see
         <xref target="clientid_extension" format="default"/>) is the
-        complete owner name of the client's TLSA record, that is, the exact
-        DNS name the server queries. Unlike server-side DANE
+        complete owner name of the client's TLSA record, which the server
+        uses directly as the TLSA query name. Unlike server-side DANE
         <xref target="RFC6698"/>, where the verifier derives the TLSA owner
         name from transport coordinates (the _port._proto prefix), client
         naming conventions are application-specific; this document describes
@@ -428,8 +428,8 @@ opaque ClientName<0..2^8-1>;
         The ClientName field contains the full owner name of the
         client's TLSA record in the common display format described in
         <xref target="RFC9499" section="2" sectionFormat="of"/>, without
-        the trailing dot. This is the exact DNS name the server
-        queries; the server performs no further construction of it (see
+        the trailing dot. The server uses this name directly as the DNS
+        query name, and performs no further construction of it (see
         <xref target="owner_format" format="default"/>). The lower bound
         length value of 0 octets indicates that no client name is present
         (this form is used by the TLS server, in its CertificateRequest
@@ -587,8 +587,14 @@ opaque ClientName<0..2^8-1>;
       </t>
       <t>
         The client identity authenticated by this protocol is the name
-        carried in the ClientName field. The TLS implementation needs to
-        make this name available to the application. Other names in the
+        carried in the ClientName field. As with any DNS name, it MUST be
+        compared case-insensitively <xref target="RFC4343" format="default"/>,
+        whether it is matched against certificate dNSNames, checked against
+        authorization rules, or used by the application to identify the
+        client. The TLS implementation needs to make this name available to
+        the application, and SHOULD convert it to lowercase before doing so,
+        so that applications that compare identities as exact strings are
+        not affected. Other names in the
         client's certificate are not authenticated by this protocol; in
         particular, with the DANE-EE usage, names in the certificate are not
         checked at all (see <xref target="RFC7671" section="5.1" sectionFormat="of"/>).
@@ -611,6 +617,61 @@ opaque ClientName<0..2^8-1>;
         lookup, treating a timeout as a failure under step 4, and should rely
         on caching of TLSA responses, per their TTLs, to avoid repeated
         queries.
+      </t>
+      </section>
+
+      <section anchor="resumption" numbered="true" toc="default">
+      <name>Session Resumption</name>
+      <t>
+        When a TLS 1.3 session is resumed using a
+        pre-shared key (PSK) established by a NewSessionTicket message
+        (<xref target="RFC9846" section="4.7.1" sectionFormat="of"/>), the
+        server sends no CertificateRequest and the client sends no
+        Certificate message. No DANE Client Identity extension is therefore
+        exchanged. A server that issues session tickets on a connection in
+        which the client was authenticated by this protocol MUST associate
+        the authenticated ClientName with the resumption PSK. A connection
+        resumed with that PSK is then authenticated as that ClientName. How
+        the server stores this association (for example, in the ticket
+        itself or in server-side state) is an implementation detail that
+        does not affect interoperability.
+      </t>
+      <t>
+        The association is valid only for the TTL that remained on the
+        DNSSEC-validated TLSA record set when the server authenticated the
+        client. The server SHOULD set the ticket_lifetime accordingly. It
+        MUST NOT treat a connection resumed after that time as authenticated
+        by this protocol. It can instead decline the PSK and continue with a
+        full handshake, in which the client is authenticated again. Tickets
+        issued on a resumed connection MUST NOT extend this validity period.
+        This ensures that changes to the client's TLSA records, including
+        their removal, take effect within the TTL of the record set, in
+        line with the limits on resumption keying material lifetime
+        recommended in <xref target="RFC9846" section="4.7.1" sectionFormat="of"/>.
+      </t>
+      <t>
+        Early data (0-RTT) sent with such a PSK is attributed to the
+        associated ClientName. It is subject to the replay considerations of
+        <xref target="RFC9846" section="8" sectionFormat="of"/>, so servers
+        should accept early data from such clients only for operations that
+        are safe to replay, or should not offer early data at all.
+      </t>
+      </section>
+
+      <section anchor="post_handshake" numbered="true" toc="default">
+      <name>Post-Handshake Authentication</name>
+      <t>
+        The DANE Client Identity extension can also be used in
+        post-handshake authentication
+        (<xref target="RFC9846" section="4.7.2" sectionFormat="of"/>): the
+        server includes it, with a zero-length ClientName, in its
+        post-handshake CertificateRequest, and the client and server then
+        proceed as in Sections <xref target="client_behavior" format="counter"/>
+        and <xref target="server_behavior" format="counter"/>. Tickets issued
+        after such authentication are associated with the ClientName as
+        described in <xref target="resumption" format="default"/>.
+        Post-handshake authentication is not available in QUIC
+        (<xref target="RFC9001" section="4.4" sectionFormat="of"/>).
       </t>
       </section>
     </section>
@@ -874,6 +935,7 @@ opaque ClientName<0..2^8-1>;
         <name>Normative References</name>
         <xi:include href="https://xml2rfc.tools.ietf.org/public/rfc/bibxml/reference.RFC.1035.xml"/>
         <xi:include href="https://xml2rfc.tools.ietf.org/public/rfc/bibxml/reference.RFC.2119.xml"/>
+        <xi:include href="https://xml2rfc.tools.ietf.org/public/rfc/bibxml/reference.RFC.4343.xml"/>
         <xi:include href="https://xml2rfc.tools.ietf.org/public/rfc/bibxml/reference.RFC.5280.xml"/>
         <xi:include href="https://xml2rfc.tools.ietf.org/public/rfc/bibxml/reference.RFC.5890.xml"/>
         <xi:include href="https://xml2rfc.tools.ietf.org/public/rfc/bibxml/reference.RFC.6698.xml"/>
